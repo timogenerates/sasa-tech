@@ -20,6 +20,10 @@ export function PromptLimitHud({ pulse }: { pulse: number }) {
   const { user, profile } = useAuth();
   const [flash, setFlash] = useState(false);
   const [, setTick] = useState(0);
+  // Guest usage lives in localStorage, which the server can't see. Render the
+  // full-quota label until hydration finishes to avoid an SSR text mismatch.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     const h = () => setTick((t) => t + 1);
@@ -38,7 +42,7 @@ export function PromptLimitHud({ pulse }: { pulse: number }) {
   let tone: "ok" | "warn" | "out" = "ok";
 
   if (!user) {
-    const used = getGuestUsed();
+    const used = mounted ? getGuestUsed() : 0;
     const remaining = Math.max(0, GUEST_LIMIT - used);
     label = `${remaining}/${GUEST_LIMIT} GUEST PROMPTS`;
     tone = remaining === 0 ? "out" : remaining <= 3 ? "warn" : "ok";
