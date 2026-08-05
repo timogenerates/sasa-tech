@@ -84,11 +84,10 @@ function Index() {
           </div>
           <div className="flex items-center gap-1 md:gap-2 shrink-0">
             <PromptLimitHud pulse={usagePulse} />
-            {/* Mobile / tablet: stats button opens the hub since the side rail hides on <lg */}
             <Button
               size="icon"
               variant="ghost"
-              className="lg:hidden"
+              className="hidden sm:inline-flex"
               aria-label="Open status hub"
               onClick={() => setStatusHubOpen(true)}
             >
