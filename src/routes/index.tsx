@@ -126,7 +126,7 @@ function Index() {
             </button>
           ))}
         </div>
-        <div className="grid gap-4 h-full lg:h-full h-[calc(100%-2.5rem)] lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="grid gap-4 h-[calc(100%-3rem)] lg:h-full lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
           <div className={`sasa-panel sasa-frame-corner rounded-md overflow-hidden min-w-0 h-full ${mobileTab === "chat" ? "" : "hidden lg:block"}`}>
             <ChatPanel
               onPromptConsumed={() => setUsagePulse((p) => p + 1)}
