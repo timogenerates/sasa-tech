@@ -76,7 +76,7 @@ function Index() {
           <SasaAvatar size={44} />
           <div className="flex-1 min-w-0">
             <h1 className="text-sm md:text-xl font-bold tracking-widest sasa-text-glow truncate">
-              SELF-ANALYSIS SYSTEMS AI <span className="opacity-50">·</span> SASA
+              <span className="hidden sm:inline">SELF-ANALYSIS SYSTEMS AI <span className="opacity-50">·</span> </span>SASA
             </h1>
             <p className="sasa-subheading-sm mt-0.5 max-w-2xl hidden md:block">
               Your floating AI companion. Real-life stats, gamified.
