@@ -50,6 +50,7 @@ function Index() {
   const [chatsRefreshKey, setChatsRefreshKey] = useState(0);
   const [statusHubOpen, setStatusHubOpen] = useState(false);
   const [statusRefreshKey, setStatusRefreshKey] = useState(0);
+  const [mobileTab, setMobileTab] = useState<"chat" | "stats">("chat");
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -106,8 +107,27 @@ function Index() {
         </div>
       </header>
       <main className="flex-1 min-h-0 max-w-5xl w-full mx-auto px-2 md:px-6 py-3 md:py-4 overflow-hidden">
-        <div className="grid gap-4 h-full lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
-          <div className="sasa-panel sasa-frame-corner rounded-md overflow-hidden min-w-0 h-full">
+        {/* Small + tablet: segmented tabs (industry-standard single-pane switch).
+            lg+: true two-column workspace. */}
+        <div className="lg:hidden mb-2 grid grid-cols-2 gap-1 p-1 rounded-md sasa-panel">
+          {(["chat", "stats"] as const).map((t) => (
+            <button
+              key={t}
+              onClick={() => setMobileTab(t)}
+              aria-pressed={mobileTab === t}
+              className="py-1.5 rounded text-[11px] tracking-[0.2em] uppercase transition-colors"
+              style={
+                mobileTab === t
+                  ? { background: "linear-gradient(135deg, var(--sasa-cyan), var(--sasa-violet))", color: "oklch(0.12 0.04 265)" }
+                  : { color: "var(--muted-foreground)" }
+              }
+            >
+              {t === "chat" ? "Chat" : "Relevant Stats"}
+            </button>
+          ))}
+        </div>
+        <div className="grid gap-4 h-full lg:h-full h-[calc(100%-2.5rem)] lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
+          <div className={`sasa-panel sasa-frame-corner rounded-md overflow-hidden min-w-0 h-full ${mobileTab === "chat" ? "" : "hidden lg:block"}`}>
             <ChatPanel
               onPromptConsumed={() => setUsagePulse((p) => p + 1)}
               onRequestAuth={(mode) => { setAuthMode(mode); setAuthOpen(true); }}
@@ -120,9 +140,7 @@ function Index() {
               onOpenSidebar={() => setSidebarOpen(true)}
             />
           </div>
-          {/* Side rail — only on lg+. Mobile users open the same stats via
-              the header Activity button (opens StatusHub dialog). */}
-          <div className="min-w-0 h-full hidden lg:block">
+          <div className={`min-w-0 h-full ${mobileTab === "stats" ? "" : "hidden"} lg:block`}>
             <LifetimeStatsPanel
               refreshKey={statusRefreshKey}
               onRequestAuth={(mode) => { setAuthMode(mode); setAuthOpen(true); }}
