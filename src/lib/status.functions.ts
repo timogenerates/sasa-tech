@@ -31,7 +31,7 @@ export const saveStatusSnapshot = createServerFn({ method: "POST" })
       .insert({
         user_id: userId,
         chat_id: data.chatId ?? null,
-        data: s as unknown as Json,
+        data: s as unknown as NonNullable<Json>,
         overall: typeof s.overall === "number" ? s.overall : null,
         status: s.status ?? null,
       })
