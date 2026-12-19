@@ -3,6 +3,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import type { SasaStatus } from "@/lib/sasa-prompt";
 import type { Json } from "@/integrations/supabase/types";
+import { loadUserAssessment } from "@/lib/assessment.server";
+import { mergeGeneratedAnalysis } from "@/lib/sasa-assessment";
 
 export type SnapshotRow = {
   id: string;
@@ -23,22 +25,26 @@ export const saveStatusSnapshot = createServerFn({ method: "POST" })
       })
       .parse(input),
   )
-  .handler(async ({ context, data }): Promise<{ id: string }> => {
+  .handler(async ({ context, data }): Promise<{ id: string; data: SasaStatus }> => {
     const { supabase, userId } = context;
-    const s = data.data as SasaStatus;
+    const generated = data.data as SasaStatus;
+    // Scores are always rebuilt from owned history. The client may contribute
+    // presentation prose, but cannot save arbitrary numbers into the archive.
+    const assessment = await loadUserAssessment(supabase, userId);
+    const canonical = mergeGeneratedAnalysis(assessment.status, generated);
     const { data: row, error } = await supabase
       .from("status_snapshots")
       .insert({
         user_id: userId,
         chat_id: data.chatId ?? null,
-        data: s as unknown as NonNullable<Json>,
-        overall: typeof s.overall === "number" ? s.overall : null,
-        status: s.status ?? null,
+        data: canonical as unknown as NonNullable<Json>,
+        overall: canonical.overall,
+        status: canonical.status,
       })
       .select("id")
       .single();
     if (error || !row) { console.error("[status] save", error); throw new Error("Couldn't save snapshot."); }
-    return { id: row.id };
+    return { id: row.id, data: canonical };
   });
 
 export const listStatusSnapshots = createServerFn({ method: "GET" })

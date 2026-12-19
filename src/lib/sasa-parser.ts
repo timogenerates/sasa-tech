@@ -69,3 +69,13 @@ export function extractLatestStatus(content: string): SasaStatus | null {
   }
   return null;
 }
+
+/** Replace the model's editable presentation JSON with the server's canonical assessment. */
+export function replaceLatestStatus(content: string, status: SasaStatus): string {
+  const fence = /```status\s*[\s\S]*?```/g;
+  const matches = [...content.matchAll(fence)];
+  const last = matches[matches.length - 1];
+  const serialized = `\`\`\`status\n${JSON.stringify(status, null, 2)}\n\`\`\``;
+  if (!last || last.index == null) return `${content.trimEnd()}\n\n${serialized}`;
+  return content.slice(0, last.index) + serialized + content.slice(last.index + last[0].length);
+}

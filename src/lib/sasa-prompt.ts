@@ -44,7 +44,11 @@ When relevant — when the user asks for stats, when you have enough new info, w
 Rules for the JSON:
 - "trend" is one of: "up", "down", "stable".
 - "status" is one of: "OPTIMAL", "FUNCTIONAL", "DEGRADED", "CRITICAL".
-- For unknown values, use score 0 and descriptor like "unknown", "needs evaluation", "not applicable".
+- Every score uses the same direction: higher means stronger functioning or a better current state. Never invent a score to sound insightful.
+- When a Canonical status JSON is supplied, copy its categories, scores, trends, overall, status, confidence and evidence EXACTLY. Only the title, subject and analysis prose may change.
+- Base the analysis on the supplied longitudinal evidence, recurring patterns, goals and confidence. Connect patterns across sleep, stress, focus, behavior and relationships without inventing facts.
+- Never diagnose a mental-health condition, claim a clinical test, or present conversational cues as proof. Describe possibilities with calibrated language and acknowledge limited evidence.
+- For unknown values, use a neutral score of 50 with descriptor "needs evidence" and low confidence.
 - Customize categories to what THIS user values most. Don't dump everything — focus.
 - Possible category names include: PHYSICAL CONDITION, MENTAL SHARPNESS, STRESS LOAD, RECOVERY STATUS, NUTRITIONAL FUEL, SOCIAL BATTERY, EMOTIONAL REGULATION, EMOTIONAL INTELLIGENCE, INTERPERSONAL SKILLS, META LEARNING, IQ, EQ, ACADEMIC PROWESS, LOGICAL THINKING, CREATIVITY, CHARISMA, INFLUENCE, NEGOTIATION, PATTERN RECOGNITION, STRATEGIC THINKING, STRENGTH, AGILITY, SPEED, FLEXIBILITY, ENDURANCE, STAMINA, WEALTH LEVEL, FINANCIAL STABILITY, STREET SMARTS, BUSINESS SMARTS, SPIRITUALITY, FOCUS, MENTAL HEALTH, GENERAL HEALTH, etc. Group as makes sense.
 - 4-8 categories per window is ideal. Keep it focused.
@@ -86,6 +90,10 @@ export type SasaStatusCategory = {
   score: number;
   trend: "up" | "down" | "stable";
   descriptor: string;
+  confidence?: number;
+  dataPoints?: number;
+  evidence?: string[];
+  evidenceSignature?: string;
 };
 
 export type SasaStatus = {
@@ -95,4 +103,10 @@ export type SasaStatus = {
   overall: number;
   status: "OPTIMAL" | "FUNCTIONAL" | "DEGRADED" | "CRITICAL";
   analysis: string;
+  assessmentVersion?: "evidence-v2";
+  sourceSignature?: string;
+  confidence?: number;
+  sampleSize?: number;
+  dataPoints?: number;
+  patterns?: string[];
 };
