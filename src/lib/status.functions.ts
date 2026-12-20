@@ -31,6 +31,7 @@ export const saveStatusSnapshot = createServerFn({ method: "POST" })
     // Scores are always rebuilt from owned history. The client may contribute
     // presentation prose, but cannot save arbitrary numbers into the archive.
     const assessment = await loadUserAssessment(supabase, userId);
+    if (!assessment.complete) throw new Error("Couldn't verify assessment history. Try again.");
     const canonical = mergeGeneratedAnalysis(assessment.status, generated);
     const { data: row, error } = await supabase
       .from("status_snapshots")

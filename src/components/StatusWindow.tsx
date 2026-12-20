@@ -93,7 +93,28 @@ export function StatusWindow({ data }: { data: SasaStatus }) {
                 transition={{ duration: 0.8, delay: i * 0.05 }}
               />
             </div>
-            <div className="text-[10px] text-muted-foreground italic">{c.descriptor}</div>
+            <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+              <span className="italic min-w-0">{c.descriptor}</span>
+              {typeof c.confidence === "number" && c.confidence > 0 && (
+                <span className="shrink-0 sasa-mono text-[9px] tracking-wider opacity-70">
+                  {Math.round(c.confidence * 100)}% CONF
+                </span>
+              )}
+            </div>
+            {c.evidence && c.evidence.length > 0 && (
+              <details className="group rounded border border-border/40 bg-background/20 px-2 py-1">
+                <summary className="cursor-pointer select-none text-[9px] tracking-[0.18em] text-muted-foreground">
+                  WHY THIS SCORE · {c.dataPoints ?? c.evidence.length} SIGNAL{(c.dataPoints ?? c.evidence.length) === 1 ? "" : "S"}
+                </summary>
+                <ul className="mt-1.5 space-y-1 text-[10px] leading-relaxed text-muted-foreground">
+                  {c.evidence.map((item, evidenceIndex) => (
+                    <li key={evidenceIndex} className="border-l pl-2" style={{ borderColor: accent }}>
+                      “{item}”
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </div>
         ))}
       </div>

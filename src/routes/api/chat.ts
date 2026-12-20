@@ -4,6 +4,8 @@ import { SASA_SYSTEM_PROMPT } from "@/lib/sasa-prompt";
 import { SASA_ALLOWED_MODEL_IDS, SASA_DEFAULT_MODEL } from "@/lib/sasa-models";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { buildAssessmentPromptContext, buildSasaAssessment } from "@/lib/sasa-assessment";
+import { loadUserAssessment } from "@/lib/assessment.server";
 
 type Msg = { role: "system" | "user" | "assistant"; content: string };
 
@@ -48,9 +50,17 @@ export const Route = createFileRoute("/api/chat")({
             return jsonErr(500, "AI is temporarily unavailable");
           }
 
+          // Guests get a deterministic reading from their supplied session.
+          // Signed-in users are upgraded to server-owned, account-wide history below.
+          const guestAssessment = buildSasaAssessment({ messages });
+          let promptContext = buildAssessmentPromptContext(
+            guestAssessment,
+            messages,
+            summary?.trim() ? [summary.trim()] : [],
+          );
+
           // Authenticate the caller (if any) and enforce credit consumption
           // server-side. Guests are allowed but client-side rate limited.
-          let latestStatus: unknown = undefined;
           const authHeader = request.headers.get("authorization");
           if (authHeader?.startsWith("Bearer ")) {
             const token = authHeader.slice("Bearer ".length).trim();
@@ -80,28 +90,18 @@ export const Route = createFileRoute("/api/chat")({
               return jsonErr(402, "Prompt pack empty. Top up to keep chatting.");
             }
 
-            // Pull latest status snapshot server-side (never trust client-supplied text
-            // that lands in the system prompt).
-            const { data: snap } = await userClient
-              .from("status_snapshots")
-              .select("data")
-              .eq("user_id", userId)
-              .order("created_at", { ascending: false })
-              .limit(1)
-              .maybeSingle();
-            if (snap?.data) latestStatus = snap.data;
+            // Build the analysis exclusively from server-owned chat history,
+            // prior calibrated readings and cross-chat summaries. Client-supplied
+            // summary or status JSON is never trusted for an authenticated user.
+            const assessment = await loadUserAssessment(userClient, userId);
+            // A transient history-read failure must not reset a user's calibrated
+            // scores to a neutral baseline. Keep chatting from the recent window.
+            if (assessment.complete) promptContext = assessment.promptContext;
           }
 
           const sys: Msg = {
             role: "system",
-            content:
-              SASA_SYSTEM_PROMPT +
-              (summary && summary.trim()
-                ? `\n\n## Long-term conversation summary (older messages beyond the last 20)\n${summary.trim()}`
-                : "") +
-              (latestStatus
-                ? `\n\n## Last known status snapshot (for continuity)\n${JSON.stringify(latestStatus).slice(0, 4000)}`
-                : ""),
+            content: `${SASA_SYSTEM_PROMPT}\n\n${promptContext}`,
           };
 
           const upstream = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {

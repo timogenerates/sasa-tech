@@ -8,8 +8,9 @@ import { toast } from "sonner";
 import { SasaAvatar } from "./SasaAvatar";
 import { StatusWindow } from "./StatusWindow";
 import { DailyLogForm, type DailyLog } from "./DailyLogForm";
-import { parseSasaMessage, extractLatestStatus } from "@/lib/sasa-parser";
+import { parseSasaMessage, extractLatestStatus, replaceLatestStatus } from "@/lib/sasa-parser";
 import type { SasaStatus } from "@/lib/sasa-prompt";
+import { buildSasaAssessment, mergeGeneratedAnalysis } from "@/lib/sasa-assessment";
 import { useAuth } from "@/hooks/useAuth";
 import { getGuestUsed, incGuestUsed } from "./PromptLimitHud";
 import { addMessage, createChat, getChatMessages, getChatSummary, updateSummaryIfNeeded } from "@/lib/chats.functions";
@@ -401,12 +402,12 @@ export function ChatPanel({
       // Send only the last 20 messages verbatim (plus the just-added
       // user message, which is already the tail of `next`). Long-term
       // memory is delivered separately via the rolling `summary`.
-      const trimmed = next.slice(-20);
+      const contextMessages = next.slice(-20);
       const res = await fetch("/api/chat", {
         method: "POST",
         headers,
         body: JSON.stringify({
-          messages: trimmed,
+          messages: contextMessages,
           summary: chatSummary || undefined,
           model: effectiveModel,
         }),
@@ -458,9 +459,45 @@ export function ChatPanel({
       streamActiveRef.current = false;
       await awaitRevealDone();
       stopTypingTimer();
-      const assistant = assistantTruthRef.current;
-      const latest = extractLatestStatus(assistant);
-      if (latest) setStatus(latest);
+      let assistant = assistantTruthRef.current;
+      const generatedStatus = extractLatestStatus(assistant);
+      let canonicalStatus: SasaStatus | null = null;
+
+      if (generatedStatus) {
+        if (user) {
+          try {
+            // The server rebuilds every number from account-wide evidence and
+            // returns the exact snapshot that was saved.
+            const saved = await saveStatusSnapshot({ data: { chatId: chatId ?? null, data: generatedStatus } });
+            canonicalStatus = saved.data;
+            onStatusSaved?.();
+          } catch (e) {
+            console.error("Failed to save status snapshot", e);
+            canonicalStatus = mergeGeneratedAnalysis(
+              buildSasaAssessment({ messages: contextMessages, previous: status }),
+              generatedStatus,
+            );
+          }
+        } else {
+          canonicalStatus = mergeGeneratedAnalysis(
+            buildSasaAssessment({ messages: contextMessages }),
+            generatedStatus,
+          );
+        }
+
+        if (canonicalStatus) {
+          assistant = replaceLatestStatus(assistant, canonicalStatus);
+          assistantTruthRef.current = assistant;
+          revealedRef.current = assistant.length;
+          setMessages((previous) => {
+            const copy = [...previous];
+            const last = copy[copy.length - 1];
+            if (last?.role === "assistant") copy[copy.length - 1] = { role: "assistant", content: assistant };
+            return copy;
+          });
+          setStatus(canonicalStatus);
+        }
+      }
 
       // Auto-fulfil media commands SASA emitted as text. If she wrote
       // `/image <prompt>` (or /voice) instead of calling the tool, run it
@@ -492,15 +529,6 @@ export function ChatPanel({
           }
         } catch (e) {
           console.error("Failed to persist assistant message", e);
-        }
-      }
-
-      if (user && latest) {
-        try {
-          await saveStatusSnapshot({ data: { chatId: chatId ?? null, data: latest } });
-          onStatusSaved?.();
-        } catch (e) {
-          console.error("Failed to save status snapshot", e);
         }
       }
     } catch (e) {
@@ -650,6 +678,7 @@ export function ChatPanel({
               content={m.content}
               userAvatarUrl={profile?.avatar_url ?? null}
               userDisplayName={profile?.display_name ?? user?.email ?? null}
+              deferStatus={streaming && i === messages.length - 1 && m.role === "assistant"}
             />
           ))}
         </AnimatePresence>
@@ -746,6 +775,7 @@ export function ChatPanel({
           <div className="flex-1" />
           <Button
             type="submit"
+            aria-label="Send message"
             disabled={streaming || (!input.trim() && !attached)}
             className="h-9 w-9 p-0"
             style={{ background: "linear-gradient(135deg, var(--sasa-cyan), var(--sasa-violet))", color: "oklch(0.12 0.04 265)" }}
@@ -789,11 +819,13 @@ function MessageBubble({
   content,
   userAvatarUrl,
   userDisplayName,
+  deferStatus = false,
 }: {
   role: "user" | "assistant";
   content: string;
   userAvatarUrl: string | null;
   userDisplayName: string | null;
+  deferStatus?: boolean;
 }) {
   const isUser = role === "user";
   const segs = isUser ? [{ kind: "text" as const, text: content }] : parseSasaMessage(content);
@@ -840,8 +872,8 @@ function MessageBubble({
           }
         >
           {segs.map((s, i) => {
-            if (s.kind === "status") return <StatusWindow key={i} data={s.status} />;
-            if (s.kind === "pending") {
+            if (s.kind === "status" && !deferStatus) return <StatusWindow key={i} data={s.status} />;
+            if (s.kind === "pending" || (s.kind === "status" && deferStatus)) {
               return (
                 <div
                   key={i}
@@ -853,10 +885,11 @@ function MessageBubble({
                   }}
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-current animate-ping" />
-                  {s.label}
+                  {s.kind === "pending" ? s.label : "⚙ CALIBRATING EVIDENCE…"}
                 </div>
               );
             }
+            if (s.kind !== "text") return null;
             return renderText(s.text, i);
           })}
         </div>

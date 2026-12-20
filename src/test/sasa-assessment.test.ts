@@ -50,6 +50,19 @@ describe("evidence-based SASA assessment", () => {
     expect(second).toEqual(first);
   });
 
+  it("does not drift a category when a new message contains no evidence for it", () => {
+    const first = buildSasaAssessment({ messages: [{ role: "user", content: "Focus: 6/10" }] });
+    const second = buildSasaAssessment({
+      messages: [
+        { role: "user", content: "Focus: 6/10" },
+        { role: "user", content: "I bought a blue notebook today." },
+      ],
+      previous: first,
+    });
+    expect(second.categories.find((category) => category.name === "MENTAL SHARPNESS")?.score)
+      .toBe(first.categories.find((category) => category.name === "MENTAL SHARPNESS")?.score);
+  });
+
   it("limits a calibrated category's movement when new evidence arrives", () => {
     const first = buildSasaAssessment({ messages: [{ role: "user", content: "Focus: 5/10" }] });
     const second = buildSasaAssessment({

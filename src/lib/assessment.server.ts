@@ -11,6 +11,7 @@ export type LoadedAssessment = {
   status: SasaStatus;
   promptContext: string;
   messageCount: number;
+  complete: boolean;
 };
 
 /**
@@ -66,5 +67,6 @@ export async function loadUserAssessment(
     status,
     promptContext: buildAssessmentPromptContext(status, messages, summaries),
     messageCount: messages.length,
+    complete: !messagesResult.error,
   };
 }

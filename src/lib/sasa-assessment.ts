@@ -186,7 +186,8 @@ function directObservations(message: AssessmentMessage, index: number): Observat
     const value = clamp(Number(match[2]), 0, 10) * 10;
     if (label === "focus" || label === "mental clarity") add("MENTAL SHARPNESS", value, 5);
     if (label === "stress") add("STRESS RESILIENCE", 100 - value, 5);
-    if (label === "energy") add("RECOVERY STATUS", value, 3);
+    const prefix = content.slice(Math.max(0, match.index - 8), match.index).toLowerCase();
+    if (label === "energy" && !prefix.endsWith("social ")) add("RECOVERY STATUS", value, 3);
     if (label === "mood") add("EMOTIONAL REGULATION", value, 3);
     if (label === "confidence") add("GOAL MOMENTUM", value, 3);
   }
